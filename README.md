@@ -597,7 +597,7 @@ Here's exactly how each Markdown element is converted:
 | **Header 5** | `##### Heading` | `Header five. Heading.` |
 | **Header 6** | `###### Heading` | `Header six. Heading.` |
 | **Bold** | `**text**` or `__text__` | `Start boldface font. text. End boldface font.` |
-| **Italic** | `*text*` or `_text_` | `Start italic font. text. End italic font.` |
+| **Italic** | `*text*` or `_text_` | `Start italics. text. End italics.` |
 | **Strikethrough** | `~~text~~` | `Start strikethrough. text. End strikethrough.` |
 | **Bulleted List** | `- item` | `Start bulleted list.` `Item. item.` `End bulleted list.` |
 | **Numbered List** | `1. item` | `Start numbered list.` `One. item.` `End numbered list.` |
@@ -632,9 +632,9 @@ Change `"Header"` to `"Section"` or whatever you prefer.
 
 **Bold text** (around line 300):
 ```python
-text = re.sub(r'\*\*([^*]+)\*\*', r'Start boldface font. \1. End boldface font.', text)
+text = re.sub(r'\*\*([^*]+)\*\*', r'Start bold. \1. End bold.', text)
 ```
-Change `"Start boldface font"` and `"End boldface font"` to your preferred phrases.
+Change `"Start bold"` and `"End bold"` to your preferred phrases.
 
 **List markers** (around line 180-200):
 ```python
