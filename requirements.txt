@@ -1,0 +1,22 @@
+# Markdown to Speech-Friendly Text Converter
+# Dependencies
+#
+# This project uses only Python standard library modules:
+# - argparse (command-line argument parsing)
+# - os (operating system interface)
+# - re (regular expressions)
+# - shutil (file operations)
+# - sys (system-specific parameters)
+# - pathlib (object-oriented filesystem paths)
+# - urllib.parse (URL parsing)
+#
+# No external packages are required to run this converter.
+# This file is included as a best practice for Python projects.
+#
+# If you want to add optional development dependencies in the future,
+# you can list them below:
+#
+# Development dependencies (optional):
+# pytest>=7.0.0  # For running tests
+# black>=23.0.0  # For code formatting
+# flake8>=6.0.0  # For linting
