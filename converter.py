@@ -63,12 +63,14 @@ def extract_domain(url):
     return None, None
 
 
-def convert_markdown_to_speech(markdown_content):
+def convert_markdown_to_speech(markdown_content, clean=False, simple=False):
     """
     Convert markdown content to speech-friendly plain text.
 
     Args:
         markdown_content: String containing markdown text
+        clean: If True, remove markdown artifacts for clean text-only output
+        simple: If True, strip markdown formatting entirely (keeps parentheses removal)
 
     Returns:
         String containing speech-friendly plain text
@@ -105,7 +107,10 @@ def convert_markdown_to_speech(markdown_content):
                 if yaml_line.strip().startswith('title:'):
                     title_text = yaml_line.split(':', 1)[1].strip().strip('"\'')
                     if title_text:
-                        processed_lines.append(f"Title. {title_text}.")
+                        if simple:
+                            processed_lines.append(title_text)
+                        else:
+                            processed_lines.append(f"Title. {title_text}.")
                         title_found = True
                     break
             continue
@@ -124,7 +129,8 @@ def convert_markdown_to_speech(markdown_content):
         if line.strip().startswith('```'):
             if not in_code_block:
                 in_code_block = True
-                result_lines.append("Code block omitted.")
+                if not simple:
+                    result_lines.append("Code block omitted.")
             else:
                 in_code_block = False
             i += 1
@@ -136,15 +142,16 @@ def convert_markdown_to_speech(markdown_content):
 
         # Handle indented code blocks (4 spaces or tab)
         if line.startswith('    ') or line.startswith('\t'):
-            # Check if previous non-empty line was also code or if this is a standalone code block
-            prev_non_empty = None
-            for j in range(len(result_lines) - 1, -1, -1):
-                if result_lines[j].strip():
-                    prev_non_empty = result_lines[j]
-                    break
+            if not simple:
+                # Check if previous non-empty line was also code or if this is a standalone code block
+                prev_non_empty = None
+                for j in range(len(result_lines) - 1, -1, -1):
+                    if result_lines[j].strip():
+                        prev_non_empty = result_lines[j]
+                        break
 
-            if prev_non_empty != "Code block omitted.":
-                result_lines.append("Code block omitted.")
+                if prev_non_empty != "Code block omitted.":
+                    result_lines.append("Code block omitted.")
             i += 1
             continue
 
@@ -152,7 +159,8 @@ def convert_markdown_to_speech(markdown_content):
         if '|' in line and line.strip().startswith('|'):
             if not in_table:
                 in_table = True
-                result_lines.append("Table omitted.")
+                if not simple:
+                    result_lines.append("Table omitted.")
             i += 1
             continue
         else:
@@ -163,7 +171,8 @@ def convert_markdown_to_speech(markdown_content):
         if stripped and len(stripped) >= 3:
             if all(c == '-' for c in stripped) or all(c == '*' for c in stripped) or all(c == '_' for c in stripped):
                 if stripped.count('-') >= 3 or stripped.count('*') >= 3 or stripped.count('_') >= 3:
-                    result_lines.append("Section break.")
+                    if not simple:
+                        result_lines.append("Section break.")
                     i += 1
                     continue
 
@@ -173,20 +182,28 @@ def convert_markdown_to_speech(markdown_content):
             level = len(header_match.group(1))
             header_text = header_match.group(2).strip()
 
-            # Check if this is the first header and could be the title
-            if not title_found and level == 1:
-                result_lines.append(f"Title. {process_inline_markdown(header_text)}.")
-                title_found = True
+            if simple:
+                result_lines.append(process_inline_markdown(header_text, clean=clean, simple=simple))
+                if not title_found and level == 1:
+                    title_found = True
             else:
-                level_words = ["one", "two", "three", "four", "five", "six"]
-                result_lines.append(f"Header {level_words[level-1]}. {process_inline_markdown(header_text)}.")
+                # Check if this is the first header and could be the title
+                if not title_found and level == 1:
+                    result_lines.append(f"Title. {process_inline_markdown(header_text, clean=clean, simple=simple)}.")
+                    title_found = True
+                else:
+                    level_words = ["one", "two", "three", "four", "five", "six"]
+                    result_lines.append(f"Header {level_words[level-1]}. {process_inline_markdown(header_text, clean=clean, simple=simple)}.")
             i += 1
             continue
 
         # Handle blockquotes
         if line.strip().startswith('>'):
             quote_text = line.strip()[1:].strip()
-            result_lines.append(f"Start quotation. {process_inline_markdown(quote_text)}. End quotation.")
+            if simple:
+                result_lines.append(process_inline_markdown(quote_text, clean=clean, simple=simple))
+            else:
+                result_lines.append(f"Start quotation. {process_inline_markdown(quote_text, clean=clean, simple=simple)}. End quotation.")
             i += 1
             continue
 
@@ -205,11 +222,15 @@ def convert_markdown_to_speech(markdown_content):
                 else:
                     break
 
-            result_lines.append("Start task list.")
-            for checked, item_text in task_items:
-                status = "Checked" if checked else "Unchecked"
-                result_lines.append(f"{status}. {process_inline_markdown(item_text)}.")
-            result_lines.append("End task list.")
+            if simple:
+                for checked, item_text in task_items:
+                    result_lines.append(process_inline_markdown(item_text, clean=clean, simple=simple))
+            else:
+                result_lines.append("Start task list.")
+                for checked, item_text in task_items:
+                    status = "Checked" if checked else "Unchecked"
+                    result_lines.append(f"{status}. {process_inline_markdown(item_text, clean=clean, simple=simple)}.")
+                result_lines.append("End task list.")
             continue
 
         # Handle unordered lists
@@ -234,10 +255,14 @@ def convert_markdown_to_speech(markdown_content):
                 else:
                     break
 
-            result_lines.append("Start bulleted list.")
-            for item_text in list_items:
-                result_lines.append(f"Item. {process_inline_markdown(item_text)}.")
-            result_lines.append("End bulleted list.")
+            if simple:
+                for item_text in list_items:
+                    result_lines.append(process_inline_markdown(item_text, clean=clean, simple=simple))
+            else:
+                result_lines.append("Start bulleted list.")
+                for item_text in list_items:
+                    result_lines.append(f"Item. {process_inline_markdown(item_text, clean=clean, simple=simple)}.")
+                result_lines.append("End bulleted list.")
             continue
 
         # Handle numbered lists
@@ -262,22 +287,29 @@ def convert_markdown_to_speech(markdown_content):
                 else:
                     break
 
-            result_lines.append("Start numbered list.")
-            for idx, item_text in enumerate(list_items, 1):
-                result_lines.append(f"{get_number_word(idx)}. {process_inline_markdown(item_text)}.")
-            result_lines.append("End numbered list.")
+            if simple:
+                for item_text in list_items:
+                    result_lines.append(process_inline_markdown(item_text, clean=clean, simple=simple))
+            else:
+                result_lines.append("Start numbered list.")
+                for idx, item_text in enumerate(list_items, 1):
+                    result_lines.append(f"{get_number_word(idx)}. {process_inline_markdown(item_text, clean=clean, simple=simple)}.")
+                result_lines.append("End numbered list.")
             continue
 
         # Handle footnote definitions
         footnote_match = re.match(r'^\[\^(\w+)\]:\s*(.+)$', line)
         if footnote_match:
             footnote_text = footnote_match.group(2).strip()
-            result_lines.append(f"Footnote. {process_inline_markdown(footnote_text)}.")
+            if simple:
+                result_lines.append(process_inline_markdown(footnote_text, clean=clean, simple=simple))
+            else:
+                result_lines.append(f"Footnote. {process_inline_markdown(footnote_text, clean=clean, simple=simple)}.")
             i += 1
             continue
 
         # Regular paragraph or empty line
-        processed_line = process_inline_markdown(line)
+        processed_line = process_inline_markdown(line, clean=clean, simple=simple)
         result_lines.append(processed_line)
         i += 1
 
@@ -291,55 +323,97 @@ def convert_markdown_to_speech(markdown_content):
     return result.strip()
 
 
-def process_inline_markdown(text):
+def process_inline_markdown(text, clean=False, simple=False):
     """
     Process inline markdown elements (bold, italic, links, etc.)
 
     Args:
         text: String containing inline markdown
+        clean: If True, remove markdown artifacts for clean text-only output
+        simple: If True, strip markdown formatting entirely (keeps parentheses removal)
 
     Returns:
         String with inline markdown converted to speech-friendly text
     """
     # Handle images first (before links since they have similar syntax)
     # ![alt](url) - only output if alt text exists
-    def replace_image(match):
-        alt_text = match.group(1).strip()
-        if alt_text:
-            return f"Image. {alt_text}."
-        return ""
-    text = re.sub(r'!\[([^\]]*)\]\([^)]+\)', replace_image, text)
+    if clean or simple:
+        # Clean/simple mode: extract alt text only
+        text = re.sub(r'!\[([^\]]*)\]\([^)]+\)', r'\1', text)
+    else:
+        # Speech mode: use existing behavior
+        def replace_image(match):
+            alt_text = match.group(1).strip()
+            if alt_text:
+                return f"Image. {alt_text}."
+            return ""
+        text = re.sub(r'!\[([^\]]*)\]\([^)]+\)', replace_image, text)
 
     # Handle links [text](url)
-    def replace_link(match):
-        link_text = match.group(1).strip()
-        url = match.group(2).strip()
-        domain, tld = extract_domain(url)
-        if domain and tld:
-            return f"Link off {domain} dot {tld}."
-        return f"Link. {link_text}."
-    text = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', replace_link, text)
+    if clean or simple:
+        # Clean/simple mode: extract link text only
+        text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
+    else:
+        # Speech mode: use existing behavior
+        def replace_link(match):
+            link_text = match.group(1).strip()
+            url = match.group(2).strip()
+            domain, tld = extract_domain(url)
+            if domain and tld:
+                return f"Link off {domain} dot {tld}."
+            return f"Link. {link_text}."
+        text = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', replace_link, text)
 
     # Handle footnote references [^1]
-    text = re.sub(r'\[\^(\w+)\]', r'Footnote.', text)
+    if clean or simple:
+        # Clean/simple mode: remove footnote references entirely
+        text = re.sub(r'\[\^(\w+)\]', '', text)
+    else:
+        # Speech mode: use existing behavior
+        text = re.sub(r'\[\^(\w+)\]', r'Footnote.', text)
 
     # Handle inline code (before other formatting to avoid conflicts)
-    text = re.sub(r'`[^`]+`', 'Inline code omitted.', text)
+    if clean or simple:
+        # Clean/simple mode: preserve code content, remove backticks
+        text = re.sub(r'`([^`]+)`', r'\1', text)
+    else:
+        # Speech mode: use existing behavior
+        text = re.sub(r'`[^`]+`', 'Inline code omitted.', text)
 
     # Handle strikethrough ~~text~~
-    text = re.sub(r'~~([^~]+)~~', r'Start strikethrough. \1. End strikethrough.', text)
+    if clean or simple:
+        # Clean/simple mode: remove speech markers, keep content
+        text = re.sub(r'~~([^~]+)~~', r'\1', text)
+    else:
+        # Speech mode: use existing behavior
+        text = re.sub(r'~~([^~]+)~~', r'Start strikethrough. \1. End strikethrough.', text)
 
     # Handle bold **text** or __text__
-    text = re.sub(r'\*\*([^*]+)\*\*', r'Start bold. \1. End bold.', text)
-    text = re.sub(r'__([^_]+)__', r'Start bold. \1. End bold.', text)
+    if simple:
+        # Simple mode: just extract text
+        text = re.sub(r'\*\*([^*]+)\*\*', r'\1', text)
+        text = re.sub(r'__([^_]+)__', r'\1', text)
+    else:
+        text = re.sub(r'\*\*([^*]+)\*\*', r'Start bold. \1. End bold.', text)
+        text = re.sub(r'__([^_]+)__', r'Start bold. \1. End bold.', text)
 
     # Handle italic *text* or _text_ (but not inside words)
-    text = re.sub(r'(?<!\w)\*([^*]+)\*(?!\w)', r'Start italics. \1. End italics.', text)
-    text = re.sub(r'(?<!\w)_([^_]+)_(?!\w)', r'Start italics. \1. End italics.', text)
+    if simple:
+        # Simple mode: just extract text
+        text = re.sub(r'(?<!\w)\*([^*]+)\*(?!\w)', r'\1', text)
+        text = re.sub(r'(?<!\w)_([^_]+)_(?!\w)', r'\1', text)
+    else:
+        text = re.sub(r'(?<!\w)\*([^*]+)\*(?!\w)', r'Start italics. \1. End italics.', text)
+        text = re.sub(r'(?<!\w)_([^_]+)_(?!\w)', r'Start italics. \1. End italics.', text)
 
-    # Convert parentheses to dashes for TTS readability
-    text = text.replace("(", " open parenthesis ")
-    text = text.replace(")", " close parenthesis ")
+    # Handle parentheses
+    if clean or simple:
+        # Clean/simple mode: remove parentheses and their content entirely
+        text = re.sub(r'\([^)]*\)', '', text)
+    else:
+        # Speech mode: convert to speech-friendly format
+        text = text.replace("(", " open parenthesis ")
+        text = text.replace(")", " close parenthesis ")
     
     # Clean up any double spaces that resulted
     while "  " in text:
@@ -347,13 +421,15 @@ def process_inline_markdown(text):
 
     return text
 
-def process_single_file(input_path, output_path=None):
+def process_single_file(input_path, output_path=None, clean=False, simple=False):
     """
     Process a single markdown file and convert it to speech-friendly text.
 
     Args:
         input_path: Path to the input .md file
         output_path: Optional path for the output .txt file (defaults to same name with .txt extension)
+        clean: If True, remove markdown artifacts for clean text-only output
+        simple: If True, strip markdown formatting entirely (keeps parentheses removal)
 
     Returns:
         Tuple of (success: bool, message: str)
@@ -377,7 +453,7 @@ def process_single_file(input_path, output_path=None):
             markdown_content = f.read()
 
         # Convert to speech-friendly text
-        speech_text = convert_markdown_to_speech(markdown_content)
+        speech_text = convert_markdown_to_speech(markdown_content, clean=clean, simple=simple)
 
         # Write the output file
         with open(output_path, 'w', encoding='utf-8') as f:
@@ -389,7 +465,7 @@ def process_single_file(input_path, output_path=None):
         return False, f"Error processing {input_path}: {str(e)}"
 
 
-def process_batch(input_dir, output_dir, completed_dir, dry_run=False):
+def process_batch(input_dir, output_dir, completed_dir, dry_run=False, clean=False, simple=False):
     """
     Process all markdown files in input_dir.
 
@@ -398,6 +474,8 @@ def process_batch(input_dir, output_dir, completed_dir, dry_run=False):
         output_dir: Directory for output .txt files
         completed_dir: Directory to move successfully processed .md files
         dry_run: If True, only show what would be processed without actually processing
+        clean: If True, remove markdown artifacts for clean text-only output
+        simple: If True, strip markdown formatting entirely (keeps parentheses removal)
 
     Returns:
         Tuple of (processed_count: int, error_count: int, errors: list)
@@ -434,7 +512,7 @@ def process_batch(input_dir, output_dir, completed_dir, dry_run=False):
     for md_file in md_files:
         output_file = output_dir / md_file.with_suffix('.txt').name
 
-        success, message = process_single_file(md_file, output_file)
+        success, message = process_single_file(md_file, output_file, clean=clean, simple=simple)
         print(message)
 
         if success:
@@ -495,6 +573,18 @@ Batch mode:
         help='Show what would be processed without actually processing (batch mode only)'
     )
 
+    parser.add_argument(
+        '--clean',
+        action='store_true',
+        help='Remove markdown artifacts for clean text-only output'
+    )
+
+    parser.add_argument(
+        '--simple',
+        action='store_true',
+        help='Strip markdown formatting entirely (retains parentheses removal for speech readers)'
+    )
+
     args = parser.parse_args()
 
     # Determine the script's directory for batch mode paths
@@ -515,7 +605,7 @@ Batch mode:
         print("-" * 60)
 
         processed, errors_count, error_list = process_batch(
-            input_dir, output_dir, completed_dir, dry_run=args.dry_run
+            input_dir, output_dir, completed_dir, dry_run=args.dry_run, clean=args.clean, simple=args.simple
         )
 
         if not args.dry_run:
@@ -531,7 +621,7 @@ Batch mode:
 
     elif args.file:
         # Single file mode
-        success, message = process_single_file(args.file)
+        success, message = process_single_file(args.file, clean=args.clean, simple=args.simple)
         print(message)
         sys.exit(0 if success else 1)
 

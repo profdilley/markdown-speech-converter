@@ -156,3 +156,6 @@ Thumbs.db
 # Project-specific
 # Note: We don't ignore input/, output/, or completed/ directories
 # as they are part of the project structure (just their contents may vary)
+input
+output
+completed
